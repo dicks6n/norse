@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Staff Console — Norse Atlantic{% endblock %}
+
+{% block extra_head %}
+<style>
+    .console-shell { max-width: 1400px; margin: 0 auto; padding: 120px 32px 60px; }
+    
+    .console-header { display: flex; justify-content: space-between; align-items: center; padding: 20px 24px; background: #ffffff; border-radius: 8px; margin-bottom: 24px; color: #333; flex-wrap: wrap; gap: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #e5e7eb; }
+    .console-header .title { display: flex; align-items: center; gap: 12px; font-size: 18px; font-weight: 700; color: #0033a0; }
+    .console-header .title .dot { width: 10px; height: 10px; background: #16a34a; border-radius: 50%; box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.2); animation: pulseDot 2s ease-in-out infinite; }
+    @keyframes pulseDot { 0%, 100% { box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.2); } 50% { box-shadow: 0 0 0 8px rgba(22, 163, 74, 0.1); } }
+    .console-header .meta { font-size: 14px; color: #666; }
+    .console-header .meta strong { color: #0033a0; }
+
+    .card { background: #ffffff; border-radius: 8px; padding: 24px; margin-bottom: 24px; color: #333; box-shadow: 0 4px 12px rgba(0,0,0,0.05); border: 1px solid #e5e7eb; }
+    .card h2 { margin: 0 0 16px; font-size: 14px; text-transform: uppercase; letter-spacing: 1px; color: #1a202c; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+
+    .dial-row { display: flex; gap: 12px; flex-wrap: wrap; }
+    .dial-row input { flex: 1; min-width: 220px; padding: 14px 16px; background: #f5f7f9; border: 1px solid #d1d5db; border-radius: 4px; color: #333; font-size: 15px; outline: none; font-family: monospace; }
+    .dial-row input:focus { border-color: #0033a0; background: #fff; }
+
+    .btn-call { padding: 14px 24px; border: none; border-radius: 4px; background: #0033a0; color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
+    .btn-call:hover { background: #002270; }
+
+    .btn-reconnect { padding: 8px 16px; border: 1px solid #d1d5db; border-radius: 4px; background: #fff; color: #333; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+    .btn-reconnect:hover { background: #f3f4f6; }
+
+    .list { list-style: none; padding: 0; margin: 0; }
+    .claim-row { display: grid; grid-template-columns: 140px 1fr auto auto; gap: 16px; align-items: center; padding: 16px; border-radius: 6px; border: 1px solid #f0f0f0; margin-bottom: 8px; background: #fcfcfc; transition: background 0.15s, border-color 0.15s; }
+    .claim-row:hover { background: #fff; border-color: #d1d5db; }
+    .claim-row .id { font-weight: 700; color: #0033a0; font-size: 14px; font-family: monospace; }
+    .claim-row .name { font-weight: 600; color: #333; font-size: 15px; }
+    .claim-row .meta { display: flex; gap: 12px; align-items: center; font-size: 13px; color: #666; flex-wrap: wrap; }
+    .claim-row .badge { display: inline-block; padding: 4px 10px; border-radius: 4px; font-size: 11px; font-weight: 700; background: #eff6ff; color: #0033a0; }
+    .claim-row .btn-call { padding: 8px 16px; font-size: 13px; }
+
+    .callbar { position: fixed; bottom: 24px; right: 24px; width: 340px; background: #0033a0; border-radius: 12px; padding: 24px; box-shadow: 0 20px 60px rgba(0,0,0,0.4); z-index: 200; color: #fff; text-align: center; }
+    .callbar .avatar { width: 64px; height: 64px; border-radius: 50%; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 32px; margin: 0 auto 12px; }
+    .callbar .who { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+    .callbar .sub { font-size: 13px; color: #93c5fd; margin-bottom: 12px; font-weight: 600; }
+    .callbar .status { font-size: 14px; color: #e5e7eb; margin-bottom: 4px; }
+    .callbar .timer { font-family: monospace; font-size: 20px; font-weight: 700; color: #fff; margin-bottom: 16px; }
+    .callbar .controls { display: flex; justify-content: center; gap: 16px; }
+    .round { width: 56px; height: 56px; border-radius: 50%; border: none; font-size: 22px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.15s; }
+    .round:hover { transform: scale(1.08); }
+    .round.soft { background: rgba(255,255,255,0.15); color: #fff; }
+    .round.soft.on { background: #fff; color: #0033a0; }
+    .round.btn-end { background: #dc2626; color: #fff; }
+    .round.btn-answer { background: #16a34a; color: #fff; }
+    .callbar.ringing .avatar { animation: pulseRing 1.4s infinite; }
+    @keyframes pulseRing { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,0.5); } 100% { box-shadow: 0 0 0 20px rgba(255,255,255,0); } }
+
+    .screen-view { background: #000; border-radius: 8px; overflow: hidden; margin-bottom: 24px; position: relative; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+    .screen-view .bar { padding: 12px 16px; background: #0033a0; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #fff; }
+    .screen-view .bar button { background: #fff; border: none; color: #0033a0; padding: 6px 14px; border-radius: 4px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .screen-view video { display: block; width: 100%; max-height: 60vh; background: #000; }
+
+    .hidden { display: none !important; }
+    .muted { color: #888; font-size: 14px; font-style: italic; text-align: center; padding: 20px; }
+</style>
+{% endblock %}
+
+{% block hero %}{% endblock %}
+
+{% block content %}
+<div class="console-shell">
+    <div class="console-header">
+        <div class="title"><span class="dot"></span> Norse Atlantic — Call Center</div>
+        <div class="meta">Signed in as <strong>{{ request.user.get_full_name|default:request.user.username }}</strong> · Status: <strong>Online</strong></div>
+    </div>
+
+    <div class="screen-view hidden" id="screen-view">
+        <div class="bar"><span>🖥️ Customer is sharing their screen</span><button id="btn-fullscreen">⛶ Full screen</button></div>
+        <video id="screen-video" autoplay playsinline muted></video>
+    </div>
+
+    <div class="card">
+        <h2>📞 Dial a claim</h2>
+        <form id="dial-form" class="dial-row" autocomplete="off">
+            <input id="dial-claim" type="text" placeholder="Type a claim ID (e.g. NO-A1B2C3) and press Enter…" autocomplete="off">
+            <button class="btn-call" type="submit">📞 Call</button>
+        </form>
+        <p class="muted" style="text-align: left; padding: 10px 0 0;">Or pick a claim from the list below.</p>
+    </div>
+
+    <div class="card">
+        <h2>📋 Claims <span style="color:#888;font-size:13px;text-transform:none;letter-spacing:0;">({{ claims|length }})</span></h2>
+        <input id="search" type="search" placeholder="Search claim ID, name or phone…" autocomplete="off" style="width:100%;padding:14px 16px;background:#f5f7f9;border:1px solid #d1d5db;border-radius:4px;color:#333;font-size:14px;margin-bottom:16px;outline:none;">
+        <ul class="list" id="claims-list">
+        {% for c in claims %}
+            <li class="claim-row" data-search="{{ c.claim_id|default:'' }} {{ c.fullname|default:''|lower }} {{ c.phone|default:'' }}">
+                <span class="id">{{ c.claim_id|default:"—" }}</span>
+                <span class="name">{{ c.fullname|default:"Guest" }}</span>
+                <span class="meta">
+                    <span>{{ c.phone|default:"No phone" }}</span>
+                    <span class="badge">{{ c.get_status_display }}</span>
+                    <span>{{ c.created_at|date:"M j, H:i" }}</span>
+                </span>
+                <button class="btn-call js-call" data-claim="{{ c.claim_id|default:c.pk }}" data-name="{{ c.fullname|default:'Guest' }}">📞 Call</button>
+            </li>
+        {% empty %}
+            <li class="muted">No claims yet.</li>
+        {% endfor %}
+        </ul>
+    </div>
+
+    <div class="card">
+        <h2>📜 Recent calls</h2>
+        {% if recent_calls %}
+        <ul class="list">
+            {% for call in recent_calls %}
+            <li class="claim-row">
+                <span class="id">{{ call.claim.claim_id|default:"—" }}</span>
+                <span class="name">{{ call.customer_name|default:"Guest" }}</span>
+                <span class="meta">
+                    <span>{{ call.get_status_display|default:"—" }}</span>
+                    <span class="badge">{{ call.started_at|date:"M j, H:i"|default:"—" }}</span>
+                    <span>{{ call.duration_display|default:"—" }}</span>
+                </span>
+                <button class="btn-reconnect js-reconnect" data-claim="{{ call.claim.claim_id }}" data-name="{{ call.customer_name|default:'Guest' }}">↻ Redial</button>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="muted">No recent calls.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="callbar hidden" id="callbar">
+    <div class="avatar">👤</div>
+    <div class="who" id="cb-who">Customer</div>
+    <div class="sub" id="cb-sub">Claim —</div>
+    <div class="status" id="cb-status">Idle</div>
+    <div class="timer" id="cb-timer">00:00</div>
+    <span class="sharing-pill hidden" id="cb-sharing">🖥️ Sharing screen</span>
+    <div class="controls">
+        <button class="round soft" id="cb-mute" title="Mute">🎙️</button>
+        <button class="round soft" id="cb-share" title="Share screen">🖥️</button>
+        <button class="round btn-end" id="cb-end" title="End call">✖</button>
+    </div>
+</div>
+
+{{ ice_servers|json_script:"ice-servers" }}
+<script src="{% static 'calls/callcenter.js' %}"></script>
+<script>
+(function () {
+    const $ = (id) => document.getElementById(id);
+    const csrf = (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '';
+    const callbar = $('callbar');
+    const show = (el, on) => el.classList.toggle('hidden', !on);
+
+    const search = $('search');
+    if (search) {
+        search.addEventListener('input', () => {
+            const q = search.value.trim().toLowerCase();
+            document.querySelectorAll('#claims-list .claim-row').forEach(row => {
+                const hay = (row.dataset.search || '').toLowerCase();
+                row.style.display = (!q || hay.includes(q)) ? '' : 'none';
+            });
+        });
+    }
+
+    let incoming = false;
+    const cc = new CallCenter({
+        side: 'agent',
+        iceServers: JSON.parse($('ice-servers').textContent),
+        urls: { start: "{% url 'start_call' %}", incoming: "{% url 'incoming_calls' %}", detail: (id) => `/api/calls/${id}/`, answer: (id) => `/api/calls/${id}/answer/`, end: (id) => `/api/calls/${id}/end/` },
+        onState(state, info) {
+            if (state === 'calling') state = 'ringing';
+            if (state === 'active') state = 'connected';
+            const inCall = !['idle', 'ended', 'missed', 'declined'].includes(state);
+            const talking = ['connected', 'reconnecting'].includes(state);
+            show(callbar, inCall || incoming);
+            callbar.classList.toggle('ringing', state === 'ringing' || incoming);
+            $('cb-status').textContent = { ringing: 'Calling…', connecting: 'Connecting…', connected: 'Connected', reconnecting: 'Reconnecting…', ended: (info && info.reason) || 'Call ended', missed: 'No answer', declined: 'Call declined', idle: '' }[state] || '';
+            $('cb-mute').classList.remove('on');
+            $('cb-share').classList.toggle('hidden', !talking);
+            if (!inCall) { $('cb-timer').textContent = ''; incoming = false; setTimeout(() => { if (cc.state === 'idle' || cc.state === 'ended') callbar.classList.add('hidden'); }, 1800); }
+        },
+        onIncoming(call) {
+            incoming = !!call;
+            if (call) { callbar.classList.add('ringing'); $('cb-who').textContent = call.customer_name || 'Customer'; $('cb-sub').textContent = 'Claim ' + (call.claim_id || '—'); $('cb-status').textContent = 'Incoming call…'; show(callbar, true); }
+            else { callbar.classList.remove('ringing'); if (['idle', 'ended', 'missed', 'declined'].includes(cc.state)) callbar.classList.add('hidden'); }
+        },
+        onTimer(t) { $('cb-timer').textContent = t; },
+        onError(msg) { $('cb-status').textContent = msg; },
+        onRemoteScreen(stream) { show($('screen-view'), !!stream); $('cb-sharing').classList.toggle('hidden', !stream); $('screen-video').srcObject = stream; if (stream) $('screen-video').play().catch(() => {}); },
+        onLocalScreen(on) { $('cb-share').classList.toggle('on', on); },
+    });
+
+    $('dial-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const claimId = $('dial-claim').value.trim();
+        if (!claimId) return;
+        $('cb-who').textContent = 'Customer';
+        $('cb-sub').textContent = 'Claim ' + claimId;
+        show(callbar, true);
+        cc.dial({ claim_id: claimId });
+    });
+
+    document.querySelectorAll('.js-call').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const claimId = btn.dataset.claim;
+            $('cb-who').textContent = btn.dataset.name || 'Customer';
+            $('cb-sub').textContent = 'Claim ' + claimId;
+            show(callbar, true);
+            cc.dial({ claim_id: claimId });
+        });
+    });
+
+    document.querySelectorAll('.js-reconnect').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const claimId = btn.dataset.claim;
+            $('cb-who').textContent = btn.dataset.name || 'Customer';
+            $('cb-sub').textContent = 'Claim ' + claimId;
+            show(callbar, true);
+            cc.dial({ claim_id: claimId });
+        });
+    });
+
+    $('cb-answer').addEventListener('click', () => cc.answer());
+    $('cb-end').addEventListener('click', () => { if (incoming && !['connected','active','reconnecting'].includes(cc.state)) cc.decline(); else cc.hangup(); incoming = false; });
+    $('cb-mute').addEventListener('click', () => { const m = cc.toggleMute(); $('cb-mute').classList.toggle('on', m); });
+    const CAM_ONLY = !cc.canShareScreen(); if (CAM_ONLY) { $('cb-share').textContent = '📷'; }
+    $('cb-share').addEventListener('click', () => (cc.screenTrack ? cc.stopScreenShare() : cc.startVideoShare()));
+
+    $('btn-fullscreen').addEventListener('click', () => {
+        const v = $('screen-video');
+        if (v.requestFullscreen) v.requestFullscreen();
+        else if (v.webkitRequestFullscreen) v.webkitRequestFullscreen();
+    });
+
+    cc.startIncomingPolling();
+})();
+</script>
+{% endblock %}
